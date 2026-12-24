@@ -1,5 +1,5 @@
 # dashboard.py — supervisor analytics (calendar day filter + Total Calls Made)
-from datetime import datetime, timedelta
+
 from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.graph_objects as go
@@ -66,30 +66,16 @@ def render():
     callers = sorted([c for c in (df_callers | daily_callers) if c])
 
         # ─── Filters ────────────────────────────────────
+        # ─── Filters ────────────────────────────────────
     fcol1, fcol2 = st.columns([1, 1])
     with fcol1:
         caller_filter = st.selectbox("Filter by caller", ["All"] + callers, index=0)
     with fcol2:
-        use_day_filter = st.checkbox("Filter by specific day", value=False)
-
-    day_filter_iso = None
-    if use_day_filter:
-        # Initialize the calendar state to today on first use
-        if "dashboard_day_filter" not in st.session_state:
-            st.session_state["dashboard_day_filter"] = datetime.now(BOGOTA_TZ).date()
-
-        # Quick-pick buttons — placed BEFORE the widget so their
-        # session_state writes take effect on the same rerun
-        qcol1, qcol2, _ = st.columns([1, 1, 3])
-        if qcol1.button("Today", use_container_width=True):
-            st.session_state["dashboard_day_filter"] = datetime.now(BOGOTA_TZ).date()
-        if qcol2.button("Yesterday", use_container_width=True):
-            st.session_state["dashboard_day_filter"] = (
-                datetime.now(BOGOTA_TZ) - timedelta(days=1)
-            ).date()
-
-        # The calendar itself
-        day_filter_date = st.date_input("📅 Select day", key="dashboard_day_filter")
+        day_filter_date = st.date_input(
+            "📅 Select day",
+            value=datetime.now(BOGOTA_TZ).date(),
+            key="dashboard_day_filter",
+        )
         day_filter_iso = day_filter_date.isoformat()
 
     # ─── Apply filters ─────────────────────────────
