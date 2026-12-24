@@ -1,5 +1,6 @@
-# app.py — placeholder until Step 1
+# app.py — router between Logger and Dashboard
 import streamlit as st
+import logger
 
 st.set_page_config(
     page_title="Cold Call Logger",
@@ -7,9 +8,10 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("📞 Cold Call Logger")
-st.info(
-    "Scaffold is live. The **Logger** form and **Supervisor Dashboard** "
-    "will be added in the next steps."
-)
+page = st.sidebar.radio("Navigate", ["Logger", "Dashboard"])
 
+if page == "Logger":
+    logger.render()
+else:
+    st.title("📊 Supervisor Dashboard")
+    st.info("Coming in Step 2 — KPIs, recent calls table, and grouped charts.")
