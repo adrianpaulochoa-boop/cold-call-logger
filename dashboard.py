@@ -177,6 +177,3 @@ def render():
                     _bar_from_counts(obj.value_counts(), "Main Objection"),
                     use_container_width=True,
                 )
-                    _bar_from_counts(obj.value_counts(), "Main Objection"),
-                    use_container_width=True,
-                )
