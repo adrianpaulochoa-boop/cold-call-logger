@@ -1,6 +1,6 @@
 # Cold Call Logger
 
-Internal tool for Adrian and Alejandro to log blocks of 20–25 cold calls,
+Internal tool for Callers to log blocks of 20–25 cold calls,
 and for supervisors to spot patterns (lead quality, objections, pitch, follow-up).
 
 ## Stack
