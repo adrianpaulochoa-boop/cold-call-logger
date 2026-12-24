@@ -3,6 +3,8 @@ from datetime import datetime
 import streamlit as st
 from schema import CALLERS, CONTACTED, OBJECTIONS, RESPONSES, OUTCOMES, PROBLEMS
 from storage import save_record, load_df
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 def render():
     st.title("📞 Call Logger")
@@ -12,8 +14,10 @@ def render():
         col1, col2 = st.columns(2)
 
         with col1:
-            date = st.date_input("Date", value=datetime.today())
-            time = st.time_input("Time", value=datetime.now().time())
+            date = st.date_input("Date", value=now_bogota.date()
+            BOGOTA_TZ = ZoneInfo("America/Bogota")
+            now_bogota = datetime.now(BOGOTA_TZ)
+            time = st.time_input("Time", value=now_bogota.time())
             caller = st.selectbox("Caller", CALLERS)
             lead = st.text_input("Lead ID / Phone")
             contacted = st.selectbox("Contacted?", CONTACTED)
