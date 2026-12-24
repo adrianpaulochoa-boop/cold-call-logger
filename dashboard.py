@@ -1,5 +1,4 @@
-# dashboard.py — supervisor analytics (calendar day filter + Total Calls Made)
-
+# dashboard.py — supervisor analytics (calendar day filter + filter confirmation)
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -35,11 +34,6 @@ def _df_dates(frame: pd.DataFrame) -> pd.Series:
     return pd.to_datetime(frame["Date & Time"], errors="coerce").dt.strftime("%Y-%m-%d")
 
 def _compute_total_calls(daily_df: pd.DataFrame, caller_filter: str) -> int:
-    """Max per (caller, day), then sum.
-    - Single caller + single day  → that caller's max for the day
-    - All callers + single day    → sum of both callers' maxes for that day
-    - All days                    → cumulative across days
-    """
     if daily_df.empty:
         return 0
     d = daily_df.copy()
@@ -61,13 +55,12 @@ def render():
         st.info("No records yet. Log a call from the **Logger** page.")
         return
 
-    # ─── Collect available callers ─────────────────
+    # ─── Collect callers ───────────────────────────
     df_callers = set(df["Caller"].dropna().unique().tolist()) if not df.empty else set()
     daily_callers = set(daily["Caller"].dropna().unique().tolist()) if not daily.empty else set()
     callers = sorted([c for c in (df_callers | daily_callers) if c])
 
-        # ─── Filters ────────────────────────────────────
-        # ─── Filters ────────────────────────────────────
+    # ─── Filters ───────────────────────────────────
     fcol1, fcol2 = st.columns([1, 1])
     with fcol1:
         caller_filter = st.selectbox("Filter by caller", ["All"] + callers, index=0)
@@ -77,37 +70,47 @@ def render():
             value=datetime.now(BOGOTA_TZ).date(),
             key="dashboard_day_filter",
         )
-        day_filter_iso = day_filter_date.isoformat()
+    day_filter_iso = day_filter_date.isoformat()
 
     # ─── Apply filters ─────────────────────────────
     df_f = df.copy()
     daily_f = daily.copy()
-    if day_filter_iso is not None:
-        if not df_f.empty:
-            df_f = df_f[_df_dates(df_f) == day_filter_iso]
-        if not daily_f.empty:
-            daily_f = daily_f[daily_f["Date"].astype(str) == day_filter_iso]
+    if not df_f.empty:
+        df_f = df_f[_df_dates(df_f) == day_filter_iso]
+    if not daily_f.empty:
+        daily_f = daily_f[daily_f["Date"].astype(str) == day_filter_iso]
     if not df_f.empty and caller_filter != "All":
         df_f = df_f[df_f["Caller"] == caller_filter]
     if not daily_f.empty and caller_filter != "All":
         daily_f = daily_f[daily_f["Caller"] == caller_filter]
 
-    # ─── Active filter caption ─────────────────────
-    if day_filter_iso:
-        day_display = datetime.fromisoformat(day_filter_iso).strftime("%a, %b %d, %Y")
-    else:
-        day_display = "all"
-    st.caption(f"Active filters — caller **{caller_filter}** · day **{day_display}**")
+    # ─── Active filter confirmation ────────────────
+    day_display = day_filter_date.strftime("%a, %b %d, %Y")
+    n_contacts = len(df_f)
+    n_objections = (
+        int(df_f["Main Objection"].fillna("").astype(str).ne("").sum())
+        if not df_f.empty else 0
+    )
+    n_problems = 0
+    if not df_f.empty:
+        exploded_c = df_f["Problems encountered"].fillna("").astype(str).str.split("; ").explode()
+        n_problems = int(exploded_c[exploded_c != ""].shape[0])
 
-    # ─── KPI calculations ───────────────────────────
+    st.caption(
+        f"Showing **{day_display}** · caller **{caller_filter}** · "
+        f"**{n_contacts}** contact log(s) · **{n_objections}** objection(s) · "
+        f"**{n_problems}** problem tick(s)"
+    )
+
+    # ─── KPI calculations ──────────────────────────
     total_calls = _compute_total_calls(daily_f, caller_filter)
     contacted_yes = int((df_f["Contacted?"] == "Yes").sum()) if not df_f.empty else 0
     sales = int((df_f["Outcome"] == "Sale").sum()) if not df_f.empty else 0
     contact_rate = (contacted_yes / total_calls * 100) if total_calls > 0 else None
 
-    # ─── KPI cards ──────────────────────────────────
+    # ─── KPI cards ─────────────────────────────────
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Contacts logged", len(df_f))
+    c1.metric("Contacts logged", n_contacts)
     c2.metric("Contacted = Yes", contacted_yes)
     c3.metric("Sales", sales)
     c4.metric(
@@ -119,8 +122,8 @@ def render():
 
     st.divider()
 
-    # ─── Recent calls ───────────────────────────────
-    st.subheader("Recent calls")
+    # ─── Recent calls ──────────────────────────────
+    st.subheader(f"Recent calls — {day_display}")
     if df_f.empty:
         st.info("No contact logs match the current filter.")
     else:
@@ -134,7 +137,7 @@ def render():
 
     st.divider()
 
-    # ─── Charts ─────────────────────────────────────
+    # ─── Charts (both filtered by day via df_f) ────
     col_a, col_b = st.columns(2)
 
     with col_a:
@@ -147,7 +150,7 @@ def render():
                 st.info("No problems logged yet for this filter.")
             else:
                 st.plotly_chart(
-                    _bar_from_counts(exploded.value_counts(), "Problems encountered"),
+                    _bar_from_counts(exploded.value_counts(), f"Problems — {day_display}"),
                     use_container_width=True,
                 )
 
@@ -161,6 +164,6 @@ def render():
                 st.info("No objections logged yet for this filter.")
             else:
                 st.plotly_chart(
-                    _bar_from_counts(obj.value_counts(), "Main Objection"),
+                    _bar_from_counts(obj.value_counts(), f"Objections — {day_display}"),
                     use_container_width=True,
                 )
