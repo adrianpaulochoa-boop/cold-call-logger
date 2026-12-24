@@ -1,7 +1,8 @@
-# storage.py — Google Sheets backend
+# storage.py — Google Sheets backend (Call Log + Daily Totals)
 import gspread
 import pandas as pd
 import streamlit as st
+from datetime import datetime
 from google.oauth2.service_account import Credentials
 
 SCOPES = [
@@ -10,32 +11,36 @@ SCOPES = [
 ]
 
 COLS = [
-    "Date & Time",
-    "Caller",
-    "Lead ID / Phone",
-    "Contacted?",
-    "Main Objection",
-    "Response Used",
-    "Outcome",
-    "What worked",
-    "What did not work",
-    "Change for next block",
-    "Problems encountered",
-    "Other problem details",
+    "Date & Time", "Caller", "Lead ID / Phone", "Contacted?",
+    "Main Objection", "Response Used", "Outcome",
+    "What worked", "What did not work", "Change for next block",
+    "Problems encountered", "Other problem details",
 ]
 
-def _get_sheet():
-    creds = Credentials.from_service_account_info(
-        st.secrets["gcp_service_account"],
-        scopes=SCOPES,
-    )
-    client = gspread.authorize(creds)
-    return client.open_by_key(st.secrets["sheet_id"]["id"]).sheet1
+DAILY_COLS = ["Date", "Caller", "Total Calls Made", "Last Updated"]
 
+def _get_spreadsheet():
+    creds = Credentials.from_service_account_info(
+        st.secrets["gcp_service_account"], scopes=SCOPES,
+    )
+    return gspread.authorize(creds).open_by_key(st.secrets["sheet_id"]["id"])
+
+def _get_sheet():
+    return _get_spreadsheet().sheet1
+
+def _get_daily_sheet():
+    ss = _get_spreadsheet()
+    try:
+        return ss.worksheet("Daily Totals")
+    except gspread.WorksheetNotFound:
+        ws = ss.add_worksheet(title="Daily Totals", rows=1000, cols=4)
+        ws.append_row(DAILY_COLS)
+        return ws
+
+# ─── Contact logs ────────────────────────────────────
 def load_df() -> pd.DataFrame:
     try:
-        sheet = _get_sheet()
-        records = sheet.get_all_records()
+        records = _get_sheet().get_all_records()
         if not records:
             return pd.DataFrame(columns=COLS)
         return pd.DataFrame(records)
@@ -46,7 +51,37 @@ def load_df() -> pd.DataFrame:
 def save_record(record: dict):
     try:
         sheet = _get_sheet()
-        row = [str(record.get(c, "")) for c in COLS]
-        sheet.append_row(row)
+        sheet.append_row([str(record.get(c, "")) for c in COLS])
     except Exception as e:
         st.error(f"Could not write to Google Sheets: {e}")
+
+# ─── Daily totals ────────────────────────────────────
+def load_daily_totals() -> pd.DataFrame:
+    try:
+        records = _get_daily_sheet().get_all_records()
+        if not records:
+            return pd.DataFrame(columns=DAILY_COLS)
+        return pd.DataFrame(records)
+    except Exception as e:
+        st.error(f"Could not read daily totals: {e}")
+        return pd.DataFrame(columns=DAILY_COLS)
+
+def save_daily_total(date_str: str, caller: str, total: int) -> str:
+    """Upsert. Keeps the HIGHEST value for (date, caller).
+    Returns 'created' | 'updated' | 'unchanged' | 'error'."""
+    try:
+        sheet = _get_daily_sheet()
+        records = sheet.get_all_records()
+        now = datetime.now().isoformat(timespec="seconds")
+        for idx, r in enumerate(records, start=2):  # row 1 = header
+            if str(r.get("Date")) == str(date_str) and r.get("Caller") == caller:
+                existing = int(r.get("Total Calls Made") or 0)
+                if int(total) > existing:
+                    sheet.update(f"C{idx}:D{idx}", [[int(total), now]])
+                    return "updated"
+                return "unchanged"
+        sheet.append_row([date_str, caller, int(total), now])
+        return "created"
+    except Exception as e:
+        st.error(f"Could not save daily total: {e}")
+        return "error"
