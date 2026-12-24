@@ -1,6 +1,7 @@
 # app.py — router between Logger and Dashboard
 import streamlit as st
 import logger
+import dashboard
 
 st.set_page_config(
     page_title="Cold Call Logger",
@@ -13,5 +14,4 @@ page = st.sidebar.radio("Navigate", ["Logger", "Dashboard"])
 if page == "Logger":
     logger.render()
 else:
-    st.title("📊 Supervisor Dashboard")
-    st.info("Coming in Step 2 — KPIs, recent calls table, and grouped charts.")
+    dashboard.render()
