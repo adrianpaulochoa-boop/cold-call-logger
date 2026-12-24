@@ -1,10 +1,13 @@
-# dashboard.py — supervisor analytics (with day filter + Total Calls Made)
+# dashboard.py — supervisor analytics (calendar day filter + Total Calls Made)
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from storage import load_df, load_daily_totals
 
 BAR_COLOR = "#D6E4F0"
+BOGOTA_TZ = ZoneInfo("America/Bogota")
 
 def _bar_from_counts(counts: pd.Series, title: str):
     fig = go.Figure(
@@ -57,35 +60,57 @@ def render():
         st.info("No records yet. Log a call from the **Logger** page.")
         return
 
-    # ─── Filters ────────────────────────────────────
+    # ─── Collect available callers ─────────────────
     df_callers = set(df["Caller"].dropna().unique().tolist()) if not df.empty else set()
     daily_callers = set(daily["Caller"].dropna().unique().tolist()) if not daily.empty else set()
     callers = sorted([c for c in (df_callers | daily_callers) if c])
 
-    all_dates = set()
-    if not df.empty:
-        all_dates.update(_df_dates(df).dropna().unique().tolist())
-    if not daily.empty:
-        all_dates.update(daily["Date"].astype(str).unique().tolist())
-    all_dates = sorted([d for d in all_dates if d], reverse=True)
-
-    fcol1, fcol2 = st.columns(2)
+    # ─── Filters ────────────────────────────────────
+    fcol1, fcol2 = st.columns([1, 1])
     with fcol1:
         caller_filter = st.selectbox("Filter by caller", ["All"] + callers, index=0)
     with fcol2:
-        day_filter = st.selectbox("Filter by day", ["All"] + all_dates, index=0)
+        use_day_filter = st.checkbox("Filter by specific day", value=False)
 
-    # apply filters
+    day_filter_iso = None
+    if use_day_filter:
+        # Initialize the calendar state to today on first use
+        if "dashboard_day_filter" not in st.session_state:
+            st.session_state["dashboard_day_filter"] = datetime.now(BOGOTA_TZ).date()
+
+        # Quick-pick buttons — placed BEFORE the widget so their
+        # session_state writes take effect on the same rerun
+        qcol1, qcol2, _ = st.columns([1, 1, 3])
+        if qcol1.button("Today", use_container_width=True):
+            st.session_state["dashboard_day_filter"] = datetime.now(BOGOTA_TZ).date()
+        if qcol2.button("Yesterday", use_container_width=True):
+            st.session_state["dashboard_day_filter"] = (
+                datetime.now(BOGOTA_TZ) - timedelta(days=1)
+            ).date()
+
+        # The calendar itself
+        day_filter_date = st.date_input("📅 Select day", key="dashboard_day_filter")
+        day_filter_iso = day_filter_date.isoformat()
+
+    # ─── Apply filters ─────────────────────────────
     df_f = df.copy()
     daily_f = daily.copy()
-    if not df_f.empty and day_filter != "All":
-        df_f = df_f[_df_dates(df_f) == day_filter]
-    if not daily_f.empty and day_filter != "All":
-        daily_f = daily_f[daily_f["Date"].astype(str) == day_filter]
+    if day_filter_iso is not None:
+        if not df_f.empty:
+            df_f = df_f[_df_dates(df_f) == day_filter_iso]
+        if not daily_f.empty:
+            daily_f = daily_f[daily_f["Date"].astype(str) == day_filter_iso]
     if not df_f.empty and caller_filter != "All":
         df_f = df_f[df_f["Caller"] == caller_filter]
     if not daily_f.empty and caller_filter != "All":
         daily_f = daily_f[daily_f["Caller"] == caller_filter]
+
+    # ─── Active filter caption ─────────────────────
+    if day_filter_iso:
+        day_display = datetime.fromisoformat(day_filter_iso).strftime("%a, %b %d, %Y")
+    else:
+        day_display = "all"
+    st.caption(f"Active filters — caller **{caller_filter}** · day **{day_display}**")
 
     # ─── KPI calculations ───────────────────────────
     total_calls = _compute_total_calls(daily_f, caller_filter)
@@ -149,6 +174,9 @@ def render():
                 st.info("No objections logged yet for this filter.")
             else:
                 st.plotly_chart(
+                    _bar_from_counts(obj.value_counts(), "Main Objection"),
+                    use_container_width=True,
+                )
                     _bar_from_counts(obj.value_counts(), "Main Objection"),
                     use_container_width=True,
                 )
