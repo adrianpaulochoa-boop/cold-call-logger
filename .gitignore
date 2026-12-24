@@ -1,0 +1,22 @@
+# local data — never commit real call logs
+*.db
+*.sqlite3
+calls.csv
+
+# secrets
+secrets.toml
+.streamlit/secrets.toml
+service_account.json
+config.yaml
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
