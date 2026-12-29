@@ -122,7 +122,7 @@ def render():
 
     st.divider()
 
-    # ─── Recent calls ──────────────────────────────
+    # ─── Recent calls (compact) ────────────────────
     st.subheader(f"Recent calls — {day_display}")
     if df_f.empty:
         st.info("No contact logs match the current filter.")
@@ -134,6 +134,67 @@ def render():
         preview_cols = [c for c in preview_cols if c in df_f.columns]
         table = df_f[preview_cols].sort_values("Date & Time", ascending=False)
         st.dataframe(table, use_container_width=True, hide_index=True)
+
+    # ─── Qualitative notes (only shown when present) ───
+        # ─── Qualitative notes (only shown when present) ───
+    QUAL_COLS = [
+        "What worked",
+        "What did not work",
+        "Change for next block",
+        "Other problem details",
+        "Other objection details",
+        "Other response details",
+    ]
+
+    def _norm(s):
+        return str(s).strip().lower()
+
+    col_map = {_norm(c): c for c in df_f.columns}
+    present_qual = []
+    if not df_f.empty:
+        for want in QUAL_COLS:
+            actual = col_map.get(_norm(want))
+            if actual is None:
+                continue
+            series = df_f[actual].fillna("").astype(str)
+            if (series.str.strip() != "").any():
+                present_qual.append(actual)
+                
+    present_qual = []
+    if not df_f.empty:
+        for c in QUAL_COLS:
+            if c in df_f.columns:
+                series = df_f[c].fillna("").astype(str)
+                if (series.str.strip() != "").any():
+                    present_qual.append(c)
+
+    if present_qual:
+        st.divider()
+        st.subheader(f"Qualitative notes — {day_display}")
+        st.caption(
+            f"Only entries that actually have notes are shown. "
+            f"Filtered by caller **{caller_filter}** and day **{day_display}**."
+        )
+
+        notes_cols = ["Date & Time", "Caller", "Outcome"] + present_qual
+        notes_cols = [c for c in notes_cols if c in df_f.columns]
+        notes_df = df_f[notes_cols].copy()
+
+        # keep only rows where at least one note field is non-empty
+        mask = pd.Series(False, index=notes_df.index)
+        for c in present_qual:
+            mask = mask | (notes_df[c].fillna("").astype(str).str.strip() != "")
+        notes_df = notes_df[mask].sort_values("Date & Time", ascending=False)
+
+        col_config = {
+            c: st.column_config.TextColumn(c, width="medium") for c in present_qual
+        }
+        st.dataframe(
+            notes_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config=col_config,
+        )
 
     st.divider()
 
