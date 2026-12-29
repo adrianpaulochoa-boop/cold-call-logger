@@ -11,10 +11,20 @@ SCOPES = [
 ]
 
 COLS = [
-    "Date & Time", "Caller", "Lead ID / Phone", "Contacted?",
-    "Main Objection", "Response Used", "Outcome",
-    "What worked", "What did not work", "Change for next block",
-    "Problems encountered", "Other problem details",
+    "Date & Time",
+    "Caller",
+    "Lead ID / Phone",
+    "Contacted?",
+    "Main Objection",
+    "Response Used",
+    "Outcome",
+    "What worked",
+    "What did not work",
+    "Change for next block",
+    "Problems encountered",
+    "Other problem details",
+    "Other objection details",
+    "Other response details",
 ]
 
 DAILY_COLS = ["Date", "Caller", "Total Calls Made", "Last Updated"]
@@ -25,17 +35,33 @@ def _get_spreadsheet():
     )
     return gspread.authorize(creds).open_by_key(st.secrets["sheet_id"]["id"])
 
+def _ensure_header(sheet, expected):
+    """Auto-migrate: append any missing headers to the right of the sheet."""
+    try:
+        header = sheet.row_values(1)
+        missing = [c for c in expected if c not in header]
+        if missing:
+            start_col = len(header) + 1
+            for i, col_name in enumerate(missing):
+                sheet.update_cell(1, start_col + i, col_name)
+            st.info(f"Auto-added columns to sheet: {', '.join(missing)}")
+    except Exception:
+        pass
+
 def _get_sheet():
-    return _get_spreadsheet().sheet1
+    sheet = _get_spreadsheet().sheet1
+    _ensure_header(sheet, COLS)
+    return sheet
 
 def _get_daily_sheet():
     ss = _get_spreadsheet()
     try:
-        return ss.worksheet("Daily Totals")
+        ws = ss.worksheet("Daily Totals")
     except gspread.WorksheetNotFound:
         ws = ss.add_worksheet(title="Daily Totals", rows=1000, cols=4)
         ws.append_row(DAILY_COLS)
-        return ws
+    _ensure_header(ws, DAILY_COLS)
+    return ws
 
 # ─── Contact logs ────────────────────────────────────
 def load_df() -> pd.DataFrame:
@@ -67,13 +93,11 @@ def load_daily_totals() -> pd.DataFrame:
         return pd.DataFrame(columns=DAILY_COLS)
 
 def save_daily_total(date_str: str, caller: str, total: int) -> str:
-    """Upsert. Keeps the HIGHEST value for (date, caller).
-    Returns 'created' | 'updated' | 'unchanged' | 'error'."""
     try:
         sheet = _get_daily_sheet()
         records = sheet.get_all_records()
         now = datetime.now().isoformat(timespec="seconds")
-        for idx, r in enumerate(records, start=2):  # row 1 = header
+        for idx, r in enumerate(records, start=2):
             if str(r.get("Date")) == str(date_str) and r.get("Caller") == caller:
                 existing = int(r.get("Total Calls Made") or 0)
                 if int(total) > existing:
