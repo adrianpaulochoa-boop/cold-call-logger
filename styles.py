@@ -66,7 +66,7 @@ CSS = """
     opacity: 0.9 !important;
 }
 
-/* ─── Sidebar navigation radio — force large readable labels ─── */
+/* ─── Sidebar navigation radio — large, boxed, hoverable ─── */
 [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label,
 [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label *,
 [data-testid="stSidebar"] [data-testid="stRadio"] [data-baseweb="radio"],
@@ -78,19 +78,43 @@ CSS = """
     line-height: 1.6 !important;
 }
 
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label,
-[data-testid="stSidebar"] .stRadio [role="radiogroup"] label {
-    padding: 10px 8px !important;
-    margin: 2px 0 !important;
-    cursor: pointer !important;
-}
-
 [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"],
 [data-testid="stSidebar"] .stRadio [role="radiogroup"] {
-    gap: 8px !important;
+    gap: 10px !important;
 }
 
-/* Optional: the "Navigate" section label — slightly larger, still secondary */
+/* Resting box */
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label,
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label {
+    background-color: #0F2440 !important;
+    border: 1px solid #1E3A5F !important;
+    border-radius: 10px !important;
+    padding: 12px 14px !important;
+    margin: 0 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2) !important;
+    width: 100% !important;
+}
+
+/* Hover */
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:hover,
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label:hover {
+    background-color: #1A3450 !important;
+    border-color: #D6E4F0 !important;
+    transform: translateX(3px) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Selected (checked) option — inset ring, no layout shift */
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked),
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label:has(input:checked) {
+    background-color: #1A3450 !important;
+    border-color: #D6E4F0 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 0 0 1px #D6E4F0 inset !important;
+}
+
+/* "Navigate" section label */
 [data-testid="stSidebar"] [data-testid="stRadio"] > label {
     font-size: 1rem !important;
     font-weight: 600 !important;
