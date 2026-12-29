@@ -66,29 +66,35 @@ CSS = """
     opacity: 0.9 !important;
 }
 
-/* ─── Sidebar navigation radio — bigger, easier to read ─── */
-section[data-testid="stSidebar"] [data-testid="stRadio"] label {
-    font-size: 1.15rem !important;
+/* ─── Sidebar navigation radio — force large readable labels ─── */
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label,
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label *,
+[data-testid="stSidebar"] [data-testid="stRadio"] [data-baseweb="radio"],
+[data-testid="stSidebar"] [data-testid="stRadio"] [data-baseweb="radio"] *,
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label,
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label * {
+    font-size: 1.3rem !important;
     font-weight: 600 !important;
-    padding: 10px 6px !important;
-    line-height: 1.4 !important;
+    line-height: 1.6 !important;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label,
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] label {
+    padding: 10px 8px !important;
+    margin: 2px 0 !important;
     cursor: pointer !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
-    font-size: 1.15rem !important;
+
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"],
+[data-testid="stSidebar"] .stRadio [role="radiogroup"] {
+    gap: 8px !important;
+}
+
+/* Optional: the "Navigate" section label — slightly larger, still secondary */
+[data-testid="stSidebar"] [data-testid="stRadio"] > label {
+    font-size: 1rem !important;
     font-weight: 600 !important;
-}
-section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
-    color: #D6E4F0 !important;
-}
-/* Space between the two radio options */
-section[data-testid="stSidebar"] [data-testid="stRadio"] > div {
-    gap: 6px !important;
-}
-/* Slightly larger radio circle to match the bigger text */
-section[data-testid="stSidebar"] [data-testid="stRadio"] input[type="radio"] + div {
-    width: 18px !important;
-    height: 18px !important;
+    opacity: 0.9 !important;
 }
 </style>
 """
