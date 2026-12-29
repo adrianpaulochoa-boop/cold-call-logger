@@ -1,4 +1,4 @@
-# logger.py — caller form (daily total + contact log)
+# logger.py — caller form (daily total + contact log with conditional Other fields)
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
@@ -11,16 +11,27 @@ from storage import (
 
 BOGOTA_TZ = ZoneInfo("America/Bogota")
 
+def _reset_contact_fields():
+    """Clear contact-log fields after submit, EXCEPT date and caller."""
+    for k in [
+        "c_time", "c_lead", "c_contacted",
+        "c_objection", "c_other_objection",
+        "c_response", "c_other_response",
+        "c_outcome", "c_worked", "c_didnt", "c_change",
+        "c_other_problem_details",
+        *[f"prob_{p}" for p in PROBLEMS],
+    ]:
+        if k in st.session_state:
+            del st.session_state[k]
+
 def _daily_total_section():
     st.subheader("📊 Daily Total Calls")
     st.caption(
         "Enter the TOTAL calls you made today — including voicemails, "
-        "hang-ups, and no-answers. You can update this number throughout "
-        "the day: only the **highest** value is kept."
+        "hang-ups, and no-answers. Only the **highest** value is kept."
     )
 
     now_bogota = datetime.now(BOGOTA_TZ)
-
     c1, c2, c3 = st.columns([1, 1, 2])
     with c1:
         d = st.date_input("Date", value=now_bogota.date(), key="daily_date")
@@ -39,10 +50,9 @@ def _daily_total_section():
         elif result == "updated":
             st.success(f"✅ Updated to {total} calls for {who} on {d}.")
         elif result == "unchanged":
-            st.info(f"ℹ️ {who}'s stored value for {d} is already ≥ {total}. Kept existing.")
+            st.info(f"ℹ️ {who}'s stored value for {d} is already ≥ {total}.")
         st.rerun()
 
-    # show the currently-stored value for the selected (date, caller)
     daily = load_daily_totals()
     if not daily.empty:
         match = daily[
@@ -61,50 +71,68 @@ def render():
     st.subheader("Contact log")
     st.caption(
         "Log ONLY the contacts you actually had (someone answered). "
-        "Do NOT log voicemails or hang-ups here — those live in the daily total above."
+        "Voicemails / hang-ups go in the daily total above."
     )
 
     now_bogota = datetime.now(BOGOTA_TZ)
+    if "c_date" not in st.session_state:
+        st.session_state["c_date"] = now_bogota.date()
+    if "c_time" not in st.session_state:
+        st.session_state["c_time"] = now_bogota.time()
 
-    with st.form("call_form", clear_on_submit=True):
-        col1, col2 = st.columns(2)
+    col1, col2 = st.columns(2)
 
-        with col1:
-            date = st.date_input("Date", value=now_bogota.date())
-            time = st.time_input("Time", value=now_bogota.time())
-            caller = st.selectbox("Caller", CALLERS)
-            lead = st.text_input("Lead ID / Phone")
-            contacted = st.selectbox("Contacted?", CONTACTED)
+    with col1:
+        date = st.date_input("Date", key="c_date")
+        time = st.time_input("Time", key="c_time")
+        caller = st.selectbox("Caller", CALLERS, key="c_caller")
+        lead = st.text_input("Lead ID / Phone", key="c_lead")
+        contacted = st.selectbox("Contacted?", CONTACTED, key="c_contacted")
 
-        with col2:
-            objection = st.selectbox("Main Objection", OBJECTIONS)
-            response = st.selectbox("Response Used", RESPONSES)
-            outcome = st.selectbox("Outcome", OUTCOMES)
+    with col2:
+        objection = st.selectbox("Main Objection", OBJECTIONS, key="c_objection")
+        other_objection = ""
+        if objection == "Other":
+            other_objection = st.text_input(
+                "Other objection details",
+                key="c_other_objection",
+                placeholder="Describe the objection",
+            )
+        response = st.selectbox("Response Used", RESPONSES, key="c_response")
+        other_response = ""
+        if response == "Other":
+            other_response = st.text_input(
+                "Other response details",
+                key="c_other_response",
+                placeholder="Describe what you said or did",
+            )
+        outcome = st.selectbox("Outcome", OUTCOMES, key="c_outcome")
 
-        st.subheader("Qualitative notes")
-        worked = st.text_area("What worked", placeholder="Optional")
-        didnt = st.text_area("What did not work", placeholder="Optional")
-        change = st.text_area("Change for next block", placeholder="Optional")
+    st.subheader("Qualitative notes")
+    worked = st.text_area("What worked", placeholder="Optional", key="c_worked")
+    didnt = st.text_area("What did not work", placeholder="Optional", key="c_didnt")
+    change = st.text_area("Change for next block", placeholder="Optional", key="c_change")
 
-        st.subheader("Problems encountered")
-        st.caption(
-            "Check every problem you saw during this block of 20–25 calls. "
-            "Leave blank if none."
-        )
-        problems = []
-        pcols = st.columns(2)
-        for i, p in enumerate(PROBLEMS):
-            if pcols[i % 2].checkbox(p, key=f"prob_{p}"):
-                problems.append(p)
+    st.subheader("Problems encountered")
+    st.caption(
+        "Check every problem you saw during this block of 20–25 calls. "
+        "Leave blank if none."
+    )
+    problems = []
+    pcols = st.columns(2)
+    for i, p in enumerate(PROBLEMS):
+        if pcols[i % 2].checkbox(p, key=f"prob_{p}"):
+            problems.append(p)
 
-        other = st.text_input(
+    other_problem_details = ""
+    if "Other" in problems:
+        other_problem_details = st.text_input(
             "Other problem details",
-            placeholder="Only fill if you checked Other above",
+            key="c_other_problem_details",
+            placeholder="Describe the problem",
         )
 
-        submitted = st.form_submit_button("Submit contact log", type="primary")
-
-    if submitted:
+    if st.button("Submit contact log", type="primary", key="c_submit"):
         record = {
             "Date & Time": f"{date} {time.strftime('%H:%M')}",
             "Caller": caller,
@@ -117,13 +145,19 @@ def render():
             "What did not work": didnt,
             "Change for next block": change,
             "Problems encountered": "; ".join(problems),
-            "Other problem details": other,
+            "Other problem details": other_problem_details if "Other" in problems else "",
+            "Other objection details": other_objection if objection == "Other" else "",
+            "Other response details": other_response if response == "Other" else "",
         }
         save_record(record)
         st.success("✅ Contact log saved.")
+        _reset_contact_fields()
+        st.rerun()
 
     df = load_df()
     if not df.empty:
         st.subheader("Recent entries")
-        preview = df[["Date & Time", "Caller", "Contacted?", "Outcome", "Problems encountered"]]
+        preview_cols = ["Date & Time", "Caller", "Contacted?", "Outcome", "Problems encountered"]
+        preview_cols = [c for c in preview_cols if c in df.columns]
+        preview = df[preview_cols]
         st.dataframe(preview.tail(5).iloc[::-1], use_container_width=True, hide_index=True)
