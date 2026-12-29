@@ -34,6 +34,44 @@ CSS = """
 [data-testid="stDateInput"] input {
     color: #FFFFFF !important;
 }
+
+/* ─── KPI metric cards — boxed with hover lift ─── */
+[data-testid="stMetric"] {
+    background-color: #12263F !important;
+    border: 1px solid #1E3A5F !important;
+    border-radius: 12px !important;
+    padding: 18px 20px !important;
+    transition: all 0.2s ease !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
+[data-testid="stMetric"]:hover {
+    background-color: #1A3450 !important;
+    border-color: #D6E4F0 !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Metric label — smaller, lighter */
+[data-testid="stMetricLabel"] {
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    opacity: 0.85 !important;
+    letter-spacing: 0.02em !important;
+}
+
+/* Metric value — bigger, bold */
+[data-testid="stMetricValue"] {
+    font-size: 2rem !important;
+    font-weight: 700 !important;
+    color: #FFFFFF !important;
+}
+
+/* Metric delta — keep readable on navy */
+[data-testid="stMetricDelta"] {
+    font-size: 0.8rem !important;
+    opacity: 0.9 !important;
+}
 </style>
 """
 
