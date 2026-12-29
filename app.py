@@ -1,5 +1,6 @@
-# app.py — router between Logger and Dashboard
+# app.py — open router between Logger and Dashboard (no auth)
 import streamlit as st
+import styles
 import logger
 import dashboard
 
@@ -8,6 +9,8 @@ st.set_page_config(
     page_icon="📞",
     layout="wide",
 )
+
+styles.inject()
 
 page = st.sidebar.radio("Navigate", ["Logger", "Dashboard"])
 
