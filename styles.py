@@ -44,33 +44,51 @@ CSS = """
     transition: all 0.2s ease !important;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
-
 [data-testid="stMetric"]:hover {
     background-color: #1A3450 !important;
     border-color: #D6E4F0 !important;
     transform: translateY(-2px) !important;
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
 }
-
-/* Metric label — smaller, lighter */
 [data-testid="stMetricLabel"] {
     font-size: 0.85rem !important;
     font-weight: 500 !important;
     opacity: 0.85 !important;
     letter-spacing: 0.02em !important;
 }
-
-/* Metric value — bigger, bold */
 [data-testid="stMetricValue"] {
     font-size: 2rem !important;
     font-weight: 700 !important;
     color: #FFFFFF !important;
 }
-
-/* Metric delta — keep readable on navy */
 [data-testid="stMetricDelta"] {
     font-size: 0.8rem !important;
     opacity: 0.9 !important;
+}
+
+/* ─── Sidebar navigation radio — bigger, easier to read ─── */
+section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    font-size: 1.15rem !important;
+    font-weight: 600 !important;
+    padding: 10px 6px !important;
+    line-height: 1.4 !important;
+    cursor: pointer !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
+    font-size: 1.15rem !important;
+    font-weight: 600 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    color: #D6E4F0 !important;
+}
+/* Space between the two radio options */
+section[data-testid="stSidebar"] [data-testid="stRadio"] > div {
+    gap: 6px !important;
+}
+/* Slightly larger radio circle to match the bigger text */
+section[data-testid="stSidebar"] [data-testid="stRadio"] input[type="radio"] + div {
+    width: 18px !important;
+    height: 18px !important;
 }
 </style>
 """
