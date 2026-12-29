@@ -1,15 +1,15 @@
 # schema.py — single source of truth for all option lists
 CALLERS = ["Adrian", "Alejandro"]
 CONTACTED = ["Yes", "No"]
-OBJECTIONS = ["Price", "Timing", "Not interested", "Already have solution", "Gatekeeper", "Other"]
-RESPONSES = ["Scripted response", "Custom response", "Transferred to follow-up", "None"]
-OUTCOMES = ["Meeting booked", "Callback", "Not qualified", "No answer", "Wrong number"]
+OBJECTIONS = ["Price", "Timing", "Not interested", "No space", "Already has similar products", "Blocked by Secretary", "Other"]
+RESPONSES = ["Scripted response", "Custom response", "Other", "None"]
+OUTCOMES = ["Order Placed", "Follow Up", "Hang-up"]
 PROBLEMS = [
     "Lead quality",
     "Time zone / Schedule",
     "Bad data / Duplicates",
     "Pitch",
     "Objection handling",
-    "Follow-up",
+    "Lack of Follow-up",
     "Other",
 ]
