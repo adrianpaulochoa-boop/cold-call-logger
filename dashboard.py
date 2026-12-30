@@ -232,6 +232,23 @@ def render():
             column_config=col_config,
         )
 
+        # ─── Outcome breakdown (diagnostic) ────────────
+    if not df_f.empty and "Outcome" in df_f.columns:
+        outcome_counts = (
+            df_f["Outcome"]
+            .fillna("")
+            .astype(str)
+            .str.strip()
+            .value_counts()
+            .to_dict()
+        )
+        st.caption(
+            "Outcomes in current view: "
+            + " · ".join(f"**{k or '(blank)'}**: {v}" for k, v in outcome_counts.items())
+        )
+    else:
+        st.caption("Outcomes in current view: *(no rows match the current filter)*")
+        
     st.divider()
 
     # ─── Charts ─────────────────────────────────────
