@@ -11,6 +11,7 @@ from storage import (
 
 BOGOTA_TZ = ZoneInfo("America/Bogota")
 
+
 def _daily_total_section():
     st.subheader("📊 Daily Total Calls")
     st.caption(
@@ -33,12 +34,26 @@ def _daily_total_section():
     if st.button("Save daily total", type="primary", key="daily_submit"):
         result = save_daily_total(d.isoformat(), who, int(total))
         if result == "created":
-            st.success(f"✅ Saved {total} calls for {who} on {d}.")
+            st.session_state["daily_flash"] = (
+                "success", f"✅ Saved {total} calls for {who} on {d}."
+            )
         elif result == "updated":
-            st.success(f"✅ Updated to {total} calls for {who} on {d}.")
+            st.session_state["daily_flash"] = (
+                "success", f"✅ Updated to {total} calls for {who} on {d}."
+            )
         elif result == "unchanged":
-            st.info(f"ℹ️ {who}'s stored value for {d} is already ≥ {total}.")
+            st.session_state["daily_flash"] = (
+                "info", f"ℹ️ {who}'s stored value for {d} is already ≥ {total}."
+            )
         st.rerun()
+
+    flash = st.session_state.pop("daily_flash", None)
+    if flash:
+        kind, msg = flash
+        if kind == "success":
+            st.success(msg)
+        else:
+            st.info(msg)
 
     daily = load_daily_totals()
     if not daily.empty:
@@ -46,8 +61,13 @@ def _daily_total_section():
             (daily["Date"].astype(str) == d.isoformat()) & (daily["Caller"] == who)
         ]
         if not match.empty:
-            current = int(pd.to_numeric(match["Total Calls Made"], errors="coerce").fillna(0).max())
-            st.info(f"📌 Current stored value for **{who}** on **{d}**: **{current}** calls.")
+            current = int(
+                pd.to_numeric(match["Total Calls Made"], errors="coerce").fillna(0).max()
+            )
+            st.info(
+                f"📌 Current stored value for **{who}** on **{d}**: **{current}** calls."
+            )
+
 
 def render():
     st.title("📞 Call Logger")
@@ -84,7 +104,9 @@ def render():
         contacted = st.selectbox("Contacted?", CONTACTED, key=f"c_contacted_{gen}")
 
     with col2:
-        objection = st.selectbox("Main Objection", OBJECTIONS, key=f"c_objection_{gen}")
+        objection = st.selectbox(
+            "Main Objection", OBJECTIONS, key=f"c_objection_{gen}"
+        )
         other_objection = ""
         if objection == "Other":
             other_objection = st.text_input(
@@ -104,8 +126,12 @@ def render():
 
     st.subheader("Qualitative notes")
     worked = st.text_area("What worked", placeholder="Optional", key=f"c_worked_{gen}")
-    didnt = st.text_area("What did not work", placeholder="Optional", key=f"c_didnt_{gen}")
-    change = st.text_area("Change for next block", placeholder="Optional", key=f"c_change_{gen}")
+    didnt = st.text_area(
+        "What did not work", placeholder="Optional", key=f"c_didnt_{gen}"
+    )
+    change = st.text_area(
+        "Change for next block", placeholder="Optional", key=f"c_change_{gen}"
+    )
 
     st.subheader("Problems encountered")
     st.caption(
@@ -139,9 +165,15 @@ def render():
             "What did not work": didnt,
             "Change for next block": change,
             "Problems encountered": "; ".join(problems),
-            "Other problem details": other_problem_details if "Other" in problems else "",
-            "Other objection details": other_objection if objection == "Other" else "",
-            "Other response details": other_response if response == "Other" else "",
+            "Other problem details": (
+                other_problem_details if "Other" in problems else ""
+            ),
+            "Other objection details": (
+                other_objection if objection == "Other" else ""
+            ),
+            "Other response details": (
+                other_response if response == "Other" else ""
+            ),
         }
         save_record(record)
         st.session_state["form_gen"] += 1
@@ -154,7 +186,13 @@ def render():
     df = load_df()
     if not df.empty:
         st.subheader("Recent entries")
-        preview_cols = ["Date & Time", "Caller", "Contacted?", "Outcome", "Problems encountered"]
+        preview_cols = [
+            "Date & Time", "Caller", "Contacted?", "Outcome", "Problems encountered",
+        ]
         preview_cols = [c for c in preview_cols if c in df.columns]
         preview = df[preview_cols]
-        st.dataframe(preview.tail(5).iloc[::-1], use_container_width=True, hide_index=True)
+        st.dataframe(
+            preview.tail(5).iloc[::-1],
+            use_container_width=True,
+            hide_index=True,
+        )
