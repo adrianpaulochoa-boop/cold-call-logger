@@ -11,19 +11,6 @@ from storage import (
 
 BOGOTA_TZ = ZoneInfo("America/Bogota")
 
-def _reset_contact_fields():
-    """Clear contact-log fields after submit, EXCEPT date and caller."""
-    for k in [
-        "c_time", "c_lead", "c_contacted",
-        "c_objection", "c_other_objection",
-        "c_response", "c_other_response",
-        "c_outcome", "c_worked", "c_didnt", "c_change",
-        "c_other_problem_details",
-        *[f"prob_{p}" for p in PROBLEMS],
-    ]:
-        if k in st.session_state:
-            del st.session_state[k]
-
 def _daily_total_section():
     st.subheader("📊 Daily Total Calls")
     st.caption(
@@ -74,44 +61,51 @@ def render():
         "Voicemails / hang-ups go in the daily total above."
     )
 
+    # ─── Persistent across submissions (same session) ───
+    if "session_date" not in st.session_state:
+        st.session_state["session_date"] = datetime.now(BOGOTA_TZ).date()
+    if "session_caller" not in st.session_state:
+        st.session_state["session_caller"] = CALLERS[0]
+
+    # ─── Generation counter — resets every widget except date & caller ───
+    if "form_gen" not in st.session_state:
+        st.session_state["form_gen"] = 0
+    gen = st.session_state["form_gen"]
+
     now_bogota = datetime.now(BOGOTA_TZ)
-    if "c_date" not in st.session_state:
-        st.session_state["c_date"] = now_bogota.date()
-    if "c_time" not in st.session_state:
-        st.session_state["c_time"] = now_bogota.time()
 
     col1, col2 = st.columns(2)
 
     with col1:
-        date = st.date_input("Date", key="c_date")
-        time = st.time_input("Time", key="c_time")
-        caller = st.selectbox("Caller", CALLERS, key="c_caller")
-        lead = st.text_input("Lead ID / Phone", key="c_lead")
-        contacted = st.selectbox("Contacted?", CONTACTED, key="c_contacted")
+        date = st.date_input("Date", key="session_date")
+        time = st.time_input("Time", value=now_bogota.time(), key=f"c_time_{gen}")
+        caller = st.selectbox("Caller", CALLERS, key="session_caller")
+        lead = st.text_input("Lead ID / Phone", key=f"c_lead_{gen}")
+        contacted = st.selectbox("Contacted?", CONTACTED, key=f"c_contacted_{gen}")
 
     with col2:
-        objection = st.selectbox("Main Objection", OBJECTIONS, key="c_objection")
+        objection = st.selectbox("Main Objection", OBJECTIONS, key=f"c_objection_{gen}")
         other_objection = ""
         if objection == "Other":
             other_objection = st.text_input(
                 "Other objection details",
-                key="c_other_objection",
+                key=f"c_other_objection_{gen}",
                 placeholder="Describe the objection",
             )
-        response = st.selectbox("Response Used", RESPONSES, key="c_response")
+        response = st.selectbox("Response Used", RESPONSES, key=f"c_response_{gen}")
         other_response = ""
         if response == "Other":
             other_response = st.text_input(
                 "Other response details",
-                key="c_other_response",
+                key=f"c_other_response_{gen}",
                 placeholder="Describe what you said or did",
             )
-        outcome = st.selectbox("Outcome", OUTCOMES, key="c_outcome")
+        outcome = st.selectbox("Outcome", OUTCOMES, key=f"c_outcome_{gen}")
 
     st.subheader("Qualitative notes")
-    worked = st.text_area("What worked", placeholder="Optional", key="c_worked")
-    didnt = st.text_area("What did not work", placeholder="Optional", key="c_didnt")
-    change = st.text_area("Change for next block", placeholder="Optional", key="c_change")
+    worked = st.text_area("What worked", placeholder="Optional", key=f"c_worked_{gen}")
+    didnt = st.text_area("What did not work", placeholder="Optional", key=f"c_didnt_{gen}")
+    change = st.text_area("Change for next block", placeholder="Optional", key=f"c_change_{gen}")
 
     st.subheader("Problems encountered")
     st.caption(
@@ -121,14 +115,14 @@ def render():
     problems = []
     pcols = st.columns(2)
     for i, p in enumerate(PROBLEMS):
-        if pcols[i % 2].checkbox(p, key=f"prob_{p}"):
+        if pcols[i % 2].checkbox(p, key=f"prob_{p}_{gen}"):
             problems.append(p)
 
     other_problem_details = ""
     if "Other" in problems:
         other_problem_details = st.text_input(
             "Other problem details",
-            key="c_other_problem_details",
+            key=f"c_other_problem_details_{gen}",
             placeholder="Describe the problem",
         )
 
@@ -150,9 +144,12 @@ def render():
             "Other response details": other_response if response == "Other" else "",
         }
         save_record(record)
-        st.success("✅ Contact log saved.")
-        _reset_contact_fields()
+        st.session_state["form_gen"] += 1
+        st.session_state["show_saved_banner"] = True
         st.rerun()
+
+    if st.session_state.pop("show_saved_banner", False):
+        st.success("✅ Contact log saved.")
 
     df = load_df()
     if not df.empty:
